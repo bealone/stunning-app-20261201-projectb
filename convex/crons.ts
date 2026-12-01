@@ -59,6 +59,13 @@ crons.hourly(
   internal.dailyCleanup.hideFinishedOrdersForCouriers,
 );
 
+// تنظيف سجلات المكالمات الجارية الأقدم من ساعة — كل ساعة
+crons.hourly(
+  "cleanup active calls",
+  { minuteUTC: 25 },
+  internal.callDuration.cleanup,
+);
+
 // مسح نهائي للطلبات الأقدم من أمس — كل 10 دقايق
 // (مروان عايز النهاردة وأمس بس، وأي حاجة أقدم تتمسح فوراً عشان استهلاك البيانات)
 crons.interval(

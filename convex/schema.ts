@@ -231,6 +231,9 @@ const applicationTables = {
   callGuardSettings: defineTable({
     maxPerCustomerPerDay: v.optional(v.number()),
     enabled: v.boolean(),
+    // أقصى مدة للمكالمة بالدقايق — بعدها Twilio بيقطع المكالمة تلقائياً
+    // (حماية رصيد Twilio). افتراضي 3 دقايق.
+    maxCallMinutes: v.optional(v.number()),
     updatedAt: v.number(),
     // حقول قديمة — مسيبة عشان السجلات الموجودة متكسرش
     cooldownMin: v.optional(v.number()),
@@ -270,6 +273,19 @@ const applicationTables = {
     supportEnabled: v.optional(v.boolean()),
     updatedAt: v.number(),
   }),
+  // المكالمات الجارية — عشان نقدر نقيس المدة ونقطعها لو عدّت الحد
+  // سجل واحد لكل مكالمة، وبيتقفل (endedAt) أول ما المكالمة تخلص
+  activeCalls: defineTable({
+    callSid: v.string(),
+    orderId: v.id("orders"),
+    callerId: v.id("users"),
+    startedAt: v.number(),
+    maxSeconds: v.number(),
+    endedAt: v.optional(v.number()),
+    endedReason: v.optional(v.string()),
+  })
+    .index("by_callSid", ["callSid"])
+    .index("by_startedAt", ["startedAt"]),
   // التحكم الكامل في الموقع (إيقاف/تشغيل كل الخدمات) — لحساب واحد بس
   siteControl: defineTable({
     closed: v.boolean(),

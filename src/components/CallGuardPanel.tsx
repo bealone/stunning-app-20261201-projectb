@@ -28,6 +28,8 @@ export function CallGuardPanel() {
   const deleteCourier = useMutation(api.callStats.deleteCourier);
 
   const [limit, setLimit] = useState<string>("");
+  // أقصى مدة للمكالمة بالدقايق
+  const [minutes, setMinutes] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   // المندوب المفتوح سجله التفصيلي
@@ -54,17 +56,23 @@ export function CallGuardPanel() {
     limit === "" ? String(data.settings.maxPerCustomerPerDay) : limit;
   const numericLimit = Math.max(1, Math.min(50, Number(limitValue) || 1));
 
+  const minutesValue =
+    minutes === "" ? String(data.settings.maxCallMinutes) : minutes;
+  const numericMinutes = Math.max(1, Math.min(30, Number(minutesValue) || 1));
+
   const onSave = async () => {
     setSaving(true);
     try {
       await updateSettings({
         maxPerCustomerPerDay: numericLimit,
         enabled: data.settings.enabled,
+        maxCallMinutes: numericMinutes,
       });
       toast.success(
-        `تم الحفظ — كل مندوب يقدر يتصل بالعميل ${numericLimit} مرات في اليوم`,
+        `تم الحفظ — كل مندوب يقدر يتصل بالعميل ${numericLimit} مرات في اليوم، والمكالمة بتقطع بعد ${numericMinutes} دقيقة`,
       );
       setLimit("");
+      setMinutes("");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "حدث خطأ");
     } finally {
@@ -77,6 +85,7 @@ export function CallGuardPanel() {
       await updateSettings({
         maxPerCustomerPerDay: numericLimit,
         enabled: !data.settings.enabled,
+        maxCallMinutes: numericMinutes,
       });
       toast.success(
         data.settings.enabled ? "تم إيقاف الحماية" : "تم تفعيل الحماية",
@@ -160,6 +169,10 @@ export function CallGuardPanel() {
               نفس الحد بيتطبّق على العميل كمان — العميل عنده نفس عدد المكالمات
               للمندوب في اليوم. والعدّاد بيتسجّل لحظة الضغط على «اتصال» قبل ما
               المكالمة تخرج، فمستحيل حد يعدّي الحد حتى لو دوس بسرعة ورا بعض.
+            </p>
+            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+              وكمان كل مكالمة ليها مدة قصوى — لما تخلص، Twilio بيقطع المكالمة
+              لوحده، فالرصيد مش بيصرف على مكالمة سايبها مفتوحة.
             </p>
             <p className="text-sm text-emerald-800 mt-2 leading-relaxed font-semibold">
               السجل بيبدأ 12 الظهر وينتهي 5 الصبح تاني يوم — وبعدها بيتمسح نهائياً
@@ -260,6 +273,99 @@ export function CallGuardPanel() {
             <span className="font-bold">{data.settings.maxPerCustomerPerDay}</span>{" "}
             {data.settings.maxPerCustomerPerDay === 1 ? "مرة" : "مرات"} في اليوم.
             مفيش أي مدة انتظار بين المكالمات — العدد اليومي هو الحارس.
+          </span>
+        </div>
+      </div>
+
+      {/* أقصى مدة للمكالمة */}
+      <div className="rounded-xl border border-gray-200 bg-white shadow-sm p-6">
+        <div className="flex items-center gap-2">
+          <Clock className="w-4 h-4 text-indigo-600" />
+          <h3 className="font-semibold text-slate-900">
+            أقصى مدة للمكالمة الواحدة
+          </h3>
+        </div>
+        <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+          المكالمة بتتقطع تلقائياً عند المدة دي — من ناحية Twilio نفسها، يعني
+          الرصيد بيتوقف عن الصرف حتى لو حد ساب المكالمة مفتوحة. الطرفين بيشوفوا
+          عدّاد تنازلي بالوقت الباقي.
+        </p>
+
+        <div className="mt-5 flex flex-wrap items-end gap-4">
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-2">
+              عدد الدقايق
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setMinutes(String(Math.max(1, numericMinutes - 1)))
+                }
+                className="w-11 h-11 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center transition-colors"
+                title="أقلل"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={30}
+                value={minutesValue}
+                onChange={(e) => setMinutes(e.target.value)}
+                className="w-24 text-center px-4 py-3 rounded-lg border-2 border-gray-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none font-bold text-lg"
+                dir="ltr"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setMinutes(String(Math.min(30, numericMinutes + 1)))
+                }
+                className="w-11 h-11 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center justify-center transition-colors"
+                title="زوّد"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {[1, 2, 3, 5, 10].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => setMinutes(String(n))}
+                className={
+                  numericMinutes === n
+                    ? "px-4 py-2.5 rounded-lg text-sm font-bold bg-indigo-600 text-white shadow-md"
+                    : "px-4 py-2.5 rounded-lg text-sm font-semibold bg-white text-slate-700 border-2 border-slate-200 hover:border-indigo-300"
+                }
+              >
+                {n} دقيقة
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={onSave}
+            disabled={saving}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-white bg-gradient-to-r from-indigo-600 to-blue-600 shadow-lg hover:scale-105 transition-all disabled:opacity-50"
+          >
+            {saving ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            حفظ
+          </button>
+        </div>
+
+        <div className="mt-4 rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-900 flex items-start gap-2">
+          <Clock className="w-4 h-4 mt-0.5 shrink-0" />
+          <span>
+            الإعداد الحالي: المكالمة بتتقطع بعد{" "}
+            <span className="font-bold">{data.settings.maxCallMinutes}</span>{" "}
+            {data.settings.maxCallMinutes === 1 ? "دقيقة" : "دقايق"} من بدايتها.
           </span>
         </div>
       </div>

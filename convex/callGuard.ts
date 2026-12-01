@@ -14,6 +14,10 @@ import { resolveCallPhones } from "./orders";
 // + الإدارة تقدر توقف مكالمات مندوب معيّن أو تزوّد حده الشخصي.
 
 const DEFAULT_MAX_PER_CUSTOMER = 2;
+// أقصى مدة للمكالمة بالدقايق — افتراضي 3 دقايق (طلب مروان)
+const DEFAULT_MAX_CALL_MINUTES = 3;
+const MIN_CALL_MINUTES = 1;
+const MAX_CALL_MINUTES = 30;
 
 // إعدادات الحماية — سجل واحد بس في الجدول
 export const getSettings = query({
@@ -22,6 +26,7 @@ export const getSettings = query({
     const row = await ctx.db.query("callGuardSettings").first();
     return {
       maxPerCustomerPerDay: row?.maxPerCustomerPerDay ?? DEFAULT_MAX_PER_CUSTOMER,
+      maxCallMinutes: row?.maxCallMinutes ?? DEFAULT_MAX_CALL_MINUTES,
       enabled: row?.enabled ?? true,
     };
   },
@@ -32,6 +37,7 @@ export const updateSettings = mutation({
   args: {
     maxPerCustomerPerDay: v.number(),
     enabled: v.boolean(),
+    maxCallMinutes: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -45,20 +51,30 @@ export const updateSettings = mutation({
     );
 
     const row = await ctx.db.query("callGuardSettings").first();
+    const maxCallMinutes =
+      args.maxCallMinutes === undefined
+        ? (row?.maxCallMinutes ?? DEFAULT_MAX_CALL_MINUTES)
+        : Math.max(
+            MIN_CALL_MINUTES,
+            Math.min(MAX_CALL_MINUTES, Math.round(args.maxCallMinutes)),
+          );
+
     if (row) {
       await ctx.db.patch(row._id, {
         maxPerCustomerPerDay,
+        maxCallMinutes,
         enabled: args.enabled,
         updatedAt: Date.now(),
       });
     } else {
       await ctx.db.insert("callGuardSettings", {
         maxPerCustomerPerDay,
+        maxCallMinutes,
         enabled: args.enabled,
         updatedAt: Date.now(),
       });
     }
-    return { ok: true };
+    return { ok: true, maxCallMinutes };
   },
 });
 
@@ -473,7 +489,11 @@ export const overview = query({
   handler: async (ctx) => {
     const empty = {
       rows: [],
-      settings: { maxPerCustomerPerDay: DEFAULT_MAX_PER_CUSTOMER, enabled: false },
+      settings: {
+        maxPerCustomerPerDay: DEFAULT_MAX_PER_CUSTOMER,
+        maxCallMinutes: DEFAULT_MAX_CALL_MINUTES,
+        enabled: false,
+      },
     };
     const userId = await getAuthUserId(ctx);
     if (!userId) return empty;
@@ -484,6 +504,7 @@ export const overview = query({
     const settings = {
       maxPerCustomerPerDay:
         settingsRow?.maxPerCustomerPerDay ?? DEFAULT_MAX_PER_CUSTOMER,
+      maxCallMinutes: settingsRow?.maxCallMinutes ?? DEFAULT_MAX_CALL_MINUTES,
       enabled: settingsRow?.enabled ?? true,
     };
 

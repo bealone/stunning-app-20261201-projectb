@@ -19,11 +19,16 @@ import { normalizePhone } from "./phone";
 // فوراً. الحل: الـ callerId يكون رقم Twilio الوسيط دايماً.
 
 // رابط تعليمات الربط — بيتبني من رابط النشر (CONVEX_SITE_URL)
-function bridgeUrl(calleePhone: string, twilioNumber: string): string {
+// بنمرّر الحد الأقصى للمكالمة بالثواني عشان Twilio يقطعها لوحده عند الحد
+function bridgeUrl(
+  calleePhone: string,
+  twilioNumber: string,
+  limitSeconds: number,
+): string {
   const site = process.env.CONVEX_SITE_URL ?? process.env.SITE_URL ?? "";
   const base = site.replace(/\/$/, "");
   const to = Buffer.from(calleePhone, "utf8").toString("base64");
-  return `${base}/twiml/bridge?to=${encodeURIComponent(to)}&from=${encodeURIComponent(twilioNumber)}`;
+  return `${base}/twiml/bridge?to=${encodeURIComponent(to)}&from=${encodeURIComponent(twilioNumber)}&limit=${limitSeconds}`;
 }
 
 // إنشاء مكالمة من رقم Twilio إلى رقم، مع تعليمات ربط عند الرد
@@ -33,6 +38,7 @@ async function createBridgedCall(
   twilioNumber: string,
   callerPhone: string,
   calleePhone: string,
+  limitSeconds: number,
 ): Promise<string> {
   const url = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Calls.json`;
   const auth =
@@ -42,7 +48,7 @@ async function createBridgedCall(
     To: callerPhone,
     From: twilioNumber,
     Timeout: "30",
-    Url: bridgeUrl(calleePhone, twilioNumber),
+    Url: bridgeUrl(calleePhone, twilioNumber, limitSeconds),
     Method: "GET",
   });
 
@@ -192,12 +198,19 @@ export const startCall = action({
       );
     }
 
+    // الحد الأقصى لمدة المكالمة (بيحدده الأدمن من صفحة حماية الاتصال)
+    const limitSeconds = await ctx.runQuery(
+      internal.callDuration.maxSeconds,
+      {},
+    );
+
     const callSid = await createBridgedCall(
       accountSid,
       authToken,
       twilioNumber,
       normalizedCaller,
       normalizedCallee,
+      limitSeconds,
     ).catch(async (err) => {
       // Twilio رفض المكالمة — بنرجّع الحجز عشان الرقم ميتاكلش من غير مكالمة
       await ctx.runMutation(internal.callGuard.release, {
@@ -205,6 +218,14 @@ export const startCall = action({
         callerId: userId,
       });
       throw err;
+    });
+
+    // تسجيل بداية المكالمة عشان العدّاد التنازلي يظهر للطرفين
+    await ctx.runMutation(internal.callDuration.start, {
+      callSid,
+      orderId: args.orderId,
+      callerId: userId,
+      maxSeconds: limitSeconds,
     });
 
     // تسجيل المكالمة في سجل الحماية — عشان نمنع التكرار على نفس العميل
@@ -255,6 +276,7 @@ export const makeCall = action({
       twilioNumber,
       normalizedCaller,
       normalizedCallee,
+      30 * 60,
     );
 
     return { success: true, callSid };

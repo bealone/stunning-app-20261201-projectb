@@ -31,6 +31,7 @@ import { PaginationBar } from "../components/PaginationBar";
 import { usePagedOrders } from "../lib/usePagedOrders";
 import { hasPhoneNumber, PHONE_BLOCKED_MESSAGE } from "../lib/phoneGuard";
 import { supportWaLink } from "../lib/whatsapp";
+import { CallTimer } from "../components/CallTimer";
 
 
 export function CourierPortal() {
@@ -1089,6 +1090,9 @@ function CourierOrderCard({
               التواصل مع الدعم
             </button>
           )}
+
+          {/* عدّاد مدة المكالمة — بيظهر طول ما فيه مكالمة جارية على الطلب */}
+          <CallTimer orderId={order._id} />
 
           {/* زر الاتصال — بيشتغل بس بعد ما المندوب يعلّم إنه وصل عند العميل */}
           {order.status !== "تم التسليم" && order.status !== "ملغي" && (

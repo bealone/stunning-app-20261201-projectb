@@ -3,7 +3,7 @@
 import { action } from "./_generated/server";
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { normalizePhone } from "./phone";
 
 // ===== تحويل مكالمة بين رقمين (أداة الأدمن) =====
@@ -13,11 +13,15 @@ import { normalizePhone } from "./phone";
 // النتيجة: الرقمين بيتكلموا مع بعض من غير ما حد يشوف رقم التاني.
 // مفيدة جداً لوصل مندوب بعميل أو العكس.
 
-function bridgeUrl(calleePhone: string, twilioNumber: string): string {
+function bridgeUrl(
+  calleePhone: string,
+  twilioNumber: string,
+  limitSeconds: number,
+): string {
   const site = process.env.CONVEX_SITE_URL ?? process.env.SITE_URL ?? "";
   const base = site.replace(/\/$/, "");
   const to = Buffer.from(calleePhone, "utf8").toString("base64");
-  return `${base}/twiml/bridge?to=${encodeURIComponent(to)}&from=${encodeURIComponent(twilioNumber)}`;
+  return `${base}/twiml/bridge?to=${encodeURIComponent(to)}&from=${encodeURIComponent(twilioNumber)}&limit=${limitSeconds}`;
 }
 
 export const connect = action({
@@ -53,11 +57,17 @@ export const connect = action({
     const auth =
       "Basic " + Buffer.from(`${accountSid}:${authToken}`).toString("base64");
 
+    // نفس حد المدة المظبوط من صفحة حماية الاتصال
+    const limitSeconds = await ctx.runQuery(
+      internal.callDuration.maxSeconds,
+      {},
+    );
+
     const body = new URLSearchParams({
       To: caller,
       From: twilioNumber,
       Timeout: "40",
-      Url: bridgeUrl(callee, twilioNumber),
+      Url: bridgeUrl(callee, twilioNumber, limitSeconds),
       Method: "GET",
     });
 

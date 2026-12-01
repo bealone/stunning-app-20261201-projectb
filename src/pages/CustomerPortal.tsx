@@ -33,6 +33,7 @@ import { hasPhoneNumber, PHONE_BLOCKED_MESSAGE } from "../lib/phoneGuard";
 import { playChime, startLoudAlert } from "../lib/sound";
 import { formatDateTime, formatHour12 } from "../lib/utils";
 import { supportWaLink } from "../lib/whatsapp";
+import { CallTimer } from "../components/CallTimer";
 
 type CartItem = { productId: string; name: string; price: number; qty: number };
 
@@ -1354,6 +1355,11 @@ function OrderCard({
               </button>
             </div>
           )}
+
+          {/* عدّاد مدة المكالمة — بيظهر طول ما فيه مكالمة جارية على الطلب */}
+          <div className="px-5 pt-3">
+            <CallTimer orderId={order._id} />
+          </div>
 
           {/* زر الاتصال — متاح من أول ما الطلب يتعمل، ويختفي بعد التسليم أو الإلغاء */}
           {order.status !== "تم التسليم" && order.status !== "ملغي" && (

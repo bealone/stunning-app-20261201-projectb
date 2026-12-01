@@ -3,6 +3,10 @@
 import { action } from "./_generated/server";
 import { v } from "convex/values";
 import { api } from "./_generated/api";
+import { getAuthUserId } from "@convex-dev/auth/server";
+
+// صفحة اختبار الاتصال لحساب واحد بس (vsrohost) — مش لأي أدمن تاني
+const MASTER_USERNAME = "vsrohost";
 
 // فحص أرقام المناديب على Twilio — بيقول مين رقمه بيرفض المكالمات
 // (خطأ 21216: شركة المحمول المصرية بترفض استقبال المكالمة على الرقم ده)
@@ -37,6 +41,23 @@ function explain(code: number | null, message: string): string {
 export const checkCourierNumbers = action({
   args: { only: v.optional(v.string()) },
   handler: async (ctx, args): Promise<{ ok: boolean; error?: string; rows: Row[] }> => {
+    // الحماية على الخادم: الفحص متاح لحساب vsrohost بس
+    const meId = await getAuthUserId(ctx);
+    if (!meId) {
+      return { ok: false, error: "يجب تسجيل الدخول أولاً", rows: [] };
+    }
+    const me = await ctx.runQuery(api.users.getUserById, { userId: meId });
+    const isMaster =
+      !!me?.isAdmin &&
+      (me?.email ?? "").trim().toLowerCase() === MASTER_USERNAME;
+    if (!isMaster) {
+      return {
+        ok: false,
+        error: "اختبار الاتصال متاح لحساب واحد بس — مش متاح لحسابك",
+        rows: [],
+      };
+    }
+
     const accountSid = process.env.TWILIO_ACCOUNT_SID;
     const authToken = process.env.TWILIO_AUTH_TOKEN;
     const fromNumber = process.env.TWILIO_PHONE_NUMBER;

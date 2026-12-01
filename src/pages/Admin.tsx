@@ -667,17 +667,19 @@ export function Admin() {
               <PackageCheck className="w-5 h-5" />
               عدد الباكت المتسلمة
             </button>
-            <button
-              onClick={() => setTab("callCheck")}
-              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all ${
-                tab === "callCheck"
-                  ? "bg-white text-blue-700 shadow-lg"
-                  : "bg-white/10 text-white hover:bg-white/20"
-              }`}
-            >
-              <PhoneCall className="w-5 h-5" />
-              اختبار الاتصال
-            </button>
+            {isMaster && (
+              <button
+                onClick={() => setTab("callCheck")}
+                className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all ${
+                  tab === "callCheck"
+                    ? "bg-white text-blue-700 shadow-lg"
+                    : "bg-white/10 text-white hover:bg-white/20"
+                }`}
+              >
+                <PhoneCall className="w-5 h-5" />
+                اختبار الاتصال
+              </button>
+            )}
             <button
               onClick={() => setTab("callGuard")}
               className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all ${
@@ -729,7 +731,7 @@ export function Admin() {
       {tab === "welcome" && <WelcomeTab />}
       {tab === "welcomeSent" && <WelcomeSentTab />}
       {tab === "delivered" && <DeliveredReport />}
-      {tab === "callCheck" && <CallCheckTab />}
+      {tab === "callCheck" && isMaster && <CallCheckTab />}
       {tab === "callGuard" && <CallGuardPanel />}
       {tab === "notifications" && <NotifySettingsPanel />}
       {tab === "settings" && <SettingsTab />}

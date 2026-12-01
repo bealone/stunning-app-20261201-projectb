@@ -15,6 +15,7 @@ import type * as areas from "../areas.js";
 import type * as auth from "../auth.js";
 import type * as callBridge from "../callBridge.js";
 import type * as callCheck from "../callCheck.js";
+import type * as callDuration from "../callDuration.js";
 import type * as callGuard from "../callGuard.js";
 import type * as callStats from "../callStats.js";
 import type * as callSwitch from "../callSwitch.js";
@@ -75,6 +76,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   callBridge: typeof callBridge;
   callCheck: typeof callCheck;
+  callDuration: typeof callDuration;
   callGuard: typeof callGuard;
   callStats: typeof callStats;
   callSwitch: typeof callSwitch;

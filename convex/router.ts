@@ -1,5 +1,6 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
+import { internal } from "./_generated/api";
 
 const http = httpRouter();
 
@@ -34,10 +35,25 @@ function decodeBase64(input: string): string {
 http.route({
   path: "/twiml/bridge",
   method: "GET",
-  handler: httpAction(async (_ctx, req) => {
+  handler: httpAction(async (ctx, req) => {
     const url = new URL(req.url);
     const to = url.searchParams.get("to") ?? "";
     const callerId = url.searchParams.get("from") ?? "";
+    // الحد الأقصى لمدة المكالمة بالثواني — Twilio بيقطع المكالمة عنده
+    const rawLimit = Number(url.searchParams.get("limit") ?? "");
+    let limit =
+      Number.isFinite(rawLimit) && rawLimit >= 30
+        ? Math.min(30 * 60, Math.round(rawLimit))
+        : 0;
+    // حماية إضافية: لو الرابط وصل من غير حد صريح، بنقرأ الحد المحفوظ
+    // من صفحة «حماية الاتصال» — عشان المكالمة متفضلش مفتوحة من غير قطع
+    if (!limit) {
+      try {
+        limit = await ctx.runQuery(internal.callDuration.maxSeconds, {});
+      } catch {
+        limit = 3 * 60;
+      }
+    }
 
     let callee = "";
     try {
@@ -52,8 +68,10 @@ http.route({
       ? ` callerId="${callerId}"`
       : "";
 
+    // timeLimit = أقصى مدة للمكالمة — بعدها Twilio بيقطعها تلقائياً
+    // (حماية رصيد Twilio، والحد بيتظبط من صفحة حماية الاتصال)
     const xml = valid
-      ? `<?xml version="1.0" encoding="UTF-8"?><Response><Dial${callerAttr} timeout="45" answerOnBridge="true"><Number>${callee}</Number></Dial></Response>`
+      ? `<?xml version="1.0" encoding="UTF-8"?><Response><Dial${callerAttr} timeout="45" timeLimit="${limit}" answerOnBridge="true"><Number>${callee}</Number></Dial></Response>`
       : `<?xml version="1.0" encoding="UTF-8"?><Response><Say language="ar-EG">تعذر تحويل المكالمة، حاول مرة أخرى</Say></Response>`;
 
     return new Response(xml, {
